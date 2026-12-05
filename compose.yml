@@ -95,7 +95,7 @@ services:
       <<: *labels
 
   rustfs:
-    image: rustfs/rustfs:1.0.3-glibc
+    image: rustfs/rustfs:1.1.0-glibc
     volumes:
       - ${RUSTFS_DATA:-rustfs_data}:/data
     environment:
