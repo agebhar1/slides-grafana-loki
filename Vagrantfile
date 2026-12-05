@@ -83,7 +83,7 @@ popd
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.42.0/install.sh | bash
 export NVM_DIR="$HOME/.config/nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-nvm install v24.22.1
+nvm install v24.24.0
 
 cat << 'EOF' >> ~/.bashrc
 
