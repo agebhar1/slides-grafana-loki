@@ -1,36 +1,66 @@
 # -*- mode: ruby -*-
 # vi: set ft=ruby :
 
+# sudo apt install -y libvirt-daemon virtiofsd
+# sudo systemctl enable libvirtd
+# sudo systemctl start libvirtd
+# sudo usermod -aG libvirt $(whoami)
+# sudo usermod -aG kvm $(whoami)
+
+Vagrant.has_plugin?("vagrant-libvirt") || (
+    puts "The 'vagrant-libvirt' plugin is required. Please install it with:"
+    puts "$ vagrant plugin install vagrant-libvirt"
+    false
+)
+
 Vagrant.configure("2") do |config|
 
-    config.vm.box = "Tumbleweed.x86_64"
-    config.vm.box_url = "https://download.opensuse.org/tumbleweed/appliances/boxes/Tumbleweed.x86_64.json"
+    config.vm.box = 'Leap 16.1 (x86_64)'
+    config.vm.box_url = 'https://download.opensuse.org/distribution/leap/16.1/appliances/Leap-16.1-Minimal-VM.x86_64-Vagrant.box'
+    config.vm.box_download_checksum = 'https://download.opensuse.org/distribution/leap/16.1/appliances/Leap-16.1-Minimal-VM.x86_64-Vagrant.box.sha256'
+    config.vm.box_download_checksum_type = 'sha512'
 
     config.vm.hostname = 'loki'
-    config.vm.network :private_network, ip: '192.168.56.10'
+    config.vm.network :private_network,
+        ip: '192.168.56.10',
+        auto_config: false, # https://github.com/hashicorp/vagrant/issues/13753 ifup/ifdown not found
+        libvirt__dhcp_enabled: false
 
-    config.vm.provider "virtualbox" do |vb|
-        vb.memory = 1024 * 16
-        vb.cpus = 4
-        vb.customize ["modifyvm", :id, "--vram", "8"]
-        vb.customize ["modifyvm", :id, "--graphicscontroller", "vmsvga"]
+    config.vm.provider :libvirt do |libvirt|
+        libvirt.memory = 1024 * 16
+        libvirt.cpus = 4
+        libvirt.memorybacking :access, :mode => "shared"
     end
+
+    config.vm.synced_folder "./", "/vagrant", type: "virtiofs"
 
     if Vagrant.has_plugin?("vagrant-proxyconf")
         # if required then configure the proxy
         config.proxy.enabled = false
     end
 
+    config.vm.provision "shell", inline: $provision_private_network
     config.vm.provision "shell", inline: $provision_privileged
     config.vm.provision "shell", inline: $provision, privileged: false
 
 end
 
+$provision_private_network = <<-SCRIPT
+nmcli connection modify 'Wired connection 2' \
+  ipv4.method manual \
+  ipv4.addresses 192.168.56.10/24 \
+  ipv4.gateway 192.168.56.1
+nmcli connection down 'Wired connection 2'
+nmcli connection up 'Wired connection 2'
+SCRIPT
+
 $provision_privileged = <<-SCRIPT
 zypper refresh
 zypper --non-interactive update
-zypper --non-interactive install docker htop jq tree tmux unzip
+zypper --non-interactive install docker docker-bash-completion htop jq tree tmux unzip
 zypper --non-interactive install git-core go1.27 make
+
+cat <<< $(jq '.["selinux-enabled"] = false' /etc/docker/daemon.json) > /etc/docker/daemon.json
 
 systemctl enable docker
 systemctl start docker

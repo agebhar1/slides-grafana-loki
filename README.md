@@ -81,24 +81,44 @@ $ docker compose down postgres
 
 ## Demo
 
+> [!IMPORTANT]
+> OpenSuse Leap 16.x does not provide a VirtualBox image anymore, only a libvirt based one. Thus, the [libvirt provider for Vagrant](https://github.com/vagrant-libvirt/vagrant-libvirt) is required and needs to be installed
+> ```shell
+> vagrant plugin install vagrant-libvirt
+> ```
+
 Start the virtual machine by:
 ```
-$ vagrant up
-Bringing machine 'default' up with 'virtualbox' provider...
-==> default: Importing base box 'opensuse/Tumbleweed.x86_64'...
-==> default: Generating MAC address for NAT networking...
+$ vagrant up --provider=libvirt
+Bringing machine 'default' up with 'libvirt' provider...
+[fog][WARNING] Unrecognized arguments: libvirt_ip_command
+==> default: No version detected for Leap 16.1 (x86_64), using timestamp to watch for modifications. Consider
+==> default: generating a local metadata for the box with a version to allow better handling.
+==> default: See https://www.vagrantup.com/docs/boxes/format#box-metadata for further details.
+==> default: Creating image (snapshot of base box volume).
+==> default: Creating domain with the following settings...
+==> default:  -- Name:              slides-grafana-loki_default
+…
+==> default: Machine booted and ready!
+==> default: Setting hostname...
+==> default: Mounting virtiofs shared folders...
+==> default: Running provisioner: shell...
+    default: Running: inline script
+    default: Connection 'Wired connection 2' successfully deactivated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/3)
+    default: Connection successfully activated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/4)
+==> default: Running provisioner: shell...
+    default: Running: inline script
+    default: Refreshing service 'openSUSE'.
 …
 ==> default: Running provisioner: shell...
-default: Running: inline script
-default: Retrieving repository 'openSUSE-Tumbleweed-Non-Oss' metadata [.........done]
-default: Building repository 'openSUSE-Tumbleweed-Non-Oss' cache [...done]
-…
-==> default: Running provisioner: shell...
-default: Running: inline script
-default: Archive:  /tmp/logcli-linux-amd64.zip
-default:   inflating: /home/vagrant/.local/bin/logcli-linux-amd64
+    default: Running: inline script
+    default: /vagrant ~
+    default: ~
+    default: Archive:  /tmp/logcli-linux-amd64.zip
+    default:   inflating: /home/vagrant/.local/bin/logcli-linux-amd64
 …
 ```
+
 Start the containers by:
 ```
 $ vagrant ssh

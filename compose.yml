@@ -12,6 +12,7 @@ services:
     environment:
       POSTGRES_PASSWORD: secret
       POSTGRES_DB: grafana
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
     ports:
       - 5432:5432
     user: ${POSTGRES_USER:-root}
