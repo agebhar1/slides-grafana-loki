@@ -133,6 +133,19 @@ services:
       <<: *labels
       io.prometheus/port: 9080
 
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    volumes:
+      - ./etc/otel/config.yml:/etc/otelcol-contrib/config.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    user: 1000:${DOCKER_GID:-65534}
+    ports: [ ]
+    # - "127.0.0.1:4317:4317" # OTLP collector grpc
+    # - "127.0.0.1:4318:4318" # OTLP collector http
+    labels:
+      <<: *labels
+
   cadvisor:
     image: ghcr.io/google/cadvisor:0.57.0
     volumes:

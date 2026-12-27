@@ -1,0 +1,41 @@
+---
+# See https://github.com/open-telemetry/opentelemetry-collector/blob/main/docs/security-best-practices.md#safeguards-against-denial-of-service-attacks
+
+extensions:
+  # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/extension/observer/dockerobserver/README.md
+  docker_observer:
+    include_all_contrainers: true
+  health_check:
+
+receivers:
+  # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/receivercreator/README.md
+  receiver_creator/docker_logs:
+    watch_observers: [ docker_observer ]
+    receivers:
+      file_log/docker:
+        rule: type == "container" and port == 0 and labels["io.github.agebhar1.project"] == "observability"
+        config:
+          include:
+            - /var/lib/docker/containers/`container_id`/*-json.log
+        # https://last9.io/blog/opentelemetry-docker-logs/
+
+processors:
+
+exporters:
+  debug:
+    verbosity: detailed
+  otlp/loki:
+    endpoint: loki:4317
+    tls:
+      insecure: true
+
+service:
+  extensions: [ docker_observer, health_check ]
+  pipelines:
+    logs:
+      receivers: [ receiver_creator/docker_logs ]
+      processors: [ ]
+      exporters: [ debug, otlp/loki ]
+  telemetry:
+    logs:
+      level: debug
