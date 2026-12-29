@@ -1,0 +1,95 @@
+---
+# See https://github.com/open-telemetry/opentelemetry-collector/blob/main/docs/security-best-practices.md#safeguards-against-denial-of-service-attacks
+# https://last9.io/blog/opentelemetry-docker-logs/
+
+extensions:
+  # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/extension/observer/dockerobserver/README.md
+  docker_observer:
+    include_all_containers: true
+    #cache_sync_interval: "10s" # default: 60m
+  # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/extension/storage/filestorage/README.md
+  file_storage/receivers:
+    compaction:
+      on_start: true
+      on_rebound: true
+      # check_interval: 5s
+      cleanup_on_start: true
+      directory: /var/lib/otel/collector/storage/compaction
+      # max_transaction_size: 65536
+      # rebound_needed_threshold_mib: 100
+      # rebound_trigger_threshold_mib: 10
+    directory: /var/lib/otel/collector/storage/receivers
+    # directory_permissions: "0750"
+    # timeout: 1s
+    # fsync: false
+  file_storage/exporters:
+    compaction:
+      on_start: true
+      on_rebound: true
+      cleanup_on_start: true
+      directory: /var/lib/otel/collector/storage/compaction
+    directory: /var/lib/otel/collector/storage/exporters
+  # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/extension/healthcheckextension/README.md
+  health_check:
+    # default: "localhost:13133"
+    path: "/health/status"
+
+receivers:
+  # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/receivercreator/README.md
+  receiver_creator/docker_logs:
+    watch_observers: [ docker_observer ]
+    receivers:
+      # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/filelogreceiver/README.md
+      file_log/docker:
+        rule: type == "container" and port == 0 and labels["io.github.agebhar1.project"] == "observability"
+        config:
+          include: [ "/var/lib/docker/containers/`container_id`/*-json.log" ]
+          start_at: beginning
+          retry_on_failure:
+            enabled: true
+          storage: file_storage/receivers
+          operators:
+            # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/pkg/stanza/docs/operators/container.md
+            - type: container
+              format: docker
+              add_metadata_from_filepath: false
+        # https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/pkg/ottl/ottlfuncs#ottl-functions
+        # https://expr-lang.org/
+        resource_attributes:
+          service.name: '`labels["com.docker.compose.service"]`'
+          service.version: '`trimPrefix(tag, "v")`'
+          # https://opentelemetry.io/docs/specs/semconv/registry/attributes/container/
+          container.id: '`container_id`'
+          container.image.id: '`labels["com.docker.compose.image"]`'
+          container.image.tags: '`[tag]`'
+          # https://opentelemetry.io/docs/specs/semconv/registry/attributes/host/
+          host.name: '`labels["hostname"]`'
+
+processors:
+  # https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/memorylimiterprocessor/README.md
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+exporters:
+  debug:
+    verbosity: detailed
+  otlp_http/loki:
+    endpoint: "http://loki:3100/otlp"
+    tls:
+      insecure: true
+    sending_queue:
+      storage: file_storage/exporters
+
+service:
+  extensions: [ docker_observer, file_storage/receivers, file_storage/exporters, health_check ]
+  pipelines:
+    logs:
+      receivers: [ receiver_creator/docker_logs ]
+      processors: [ memory_limiter, transform/docker_logs ]
+      exporters: [ otlp_http/loki ]
+  telemetry:
+    logs:
+      level: info
+      encoding: json

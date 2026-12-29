@@ -74,7 +74,7 @@ pushd /vagrant
 test -e .env || ln -s dotenv .env || cp dotenv .env
 popd
 
-mkdir -p ~/{.docker/cli-plugins,loki,postgres,prometheus,promtail/log,rustfs}
+mkdir -p ~/{.docker/cli-plugins,loki,postgres,prometheus,otel/collector/storage/{compaction,exporters,receivers},rustfs}
 
 #
 # install Docker Compose
